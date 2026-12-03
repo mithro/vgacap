@@ -4,14 +4,15 @@
 Simulated in Migen on the source. The committed generated `.v` must be what
 the source generates today. One test chains the sampler into
 `VgacapRawFramer` and `rtl/framer_to_stream.py`, and reads the result back
-with vgacap's own reader.
+with vgacap's own stream reader. Another runs the committed `.v` in Icarus.
 """
 
 from __future__ import annotations
 
 import pathlib
 import random
-import struct
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -21,11 +22,11 @@ from migen.sim import passive, run_simulation  # noqa: E402
 
 RTL = pathlib.Path(__file__).resolve().parents[2] / "rtl"
 sys.path.insert(0, str(RTL))
-from framer_to_stream import header_bytes  # noqa: E402
+import framer_to_stream  # noqa: E402
 from vgacap_raw_framer import VgacapRawFramer  # noqa: E402
 from vgacap_uo_sampler import VgacapUoSampler, verilog  # noqa: E402
 
-from vgacap.stream import read_chunks  # noqa: E402
+from vgacap.stream import read_stream  # noqa: E402
 
 
 def run_sampler(uo_values, strobes, width=8, tail=2):
@@ -118,7 +119,27 @@ def test_the_committed_verilog_is_what_the_source_generates():
     assert (RTL / "vgacap_uo_sampler.v").read_text() == verilog()
 
 
-def test_sampler_to_framer_to_stream_reads_back_with_the_vgacap_reader():
+@pytest.mark.skipif(shutil.which("iverilog") is None, reason="needs Icarus Verilog")
+def test_the_generated_verilog_matches_the_migen_source_in_icarus(tmp_path):
+    rng = random.Random(3)
+    uo = [rng.randrange(256) for _ in range(64)]
+    strobes = [rng.randrange(2) for _ in range(64)]
+    (tmp_path / "in.hex").write_text("\n".join("%03x" % (s << 8 | u) for u, s in zip(uo, strobes)) + "\n")
+    vvp = tmp_path / "tb.vvp"
+    subprocess.run(["iverilog", "-g2012", "-o", str(vvp), str(RTL / "tb_vgacap_uo_sampler.v"),
+                    str(RTL / "vgacap_uo_sampler.v")], check=True, capture_output=True, text=True)
+    subprocess.run(["vvp", "-n", str(vvp), "+in=%s" % (tmp_path / "in.hex"), "+count=64",
+                    "+out=%s" % (tmp_path / "out.txt"), "+tail=2"],
+                   check=True, capture_output=True, text=True, cwd=tmp_path)
+
+    got = [(int(d, 16), int(v), int(c)) for d, v, c in
+           (line.split() for line in (tmp_path / "out.txt").read_text().splitlines())]
+
+    assert got == run_sampler(uo, strobes)
+    assert got[-1][2] == sum(strobes)
+
+
+def test_sampler_to_framer_to_stream_reads_back_with_the_vgacap_reader(tmp_path, capsys):
     chunk = 16
     n_chunks = 4
     rng = random.Random(5)
@@ -156,13 +177,12 @@ def test_sampler_to_framer_to_stream_reads_back_with_the_vgacap_reader():
 
     run_simulation(dut, [drive(), sink()])
 
-    stream = header_bytes(0, "test") + bytes(out)
-    got = []
-    for tag, payload in read_chunks(stream[len(header_bytes(0, "test")):]):
-        assert tag == "RAW "
-        count = struct.unpack_from("<I", payload, 0)[0]
-        for i in range(4, len(payload), 4):
-            w = struct.unpack_from("<I", payload, i)[0]
-            got += [(w >> 24) & 255, (w >> 16) & 255, (w >> 8) & 255, w & 255]
-        assert count == chunk
-    assert got == samples
+    (tmp_path / "framer.bin").write_bytes(bytes(out))
+    rc = framer_to_stream.main([str(tmp_path / "framer.bin"), str(tmp_path / "out.vgacap"),
+                                "--clock-hz", "25175000"])
+
+    assert rc == 0
+    assert capsys.readouterr().out.endswith(": 4 RAW chunks, 64 samples, 0 dropped\n")
+    header, items = read_stream((tmp_path / "out.vgacap").read_bytes())
+    assert header.clock_hz == 25175000
+    assert [v for kind, v, *_ in items if kind == "run"] == samples
