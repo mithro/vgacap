@@ -25,7 +25,7 @@ Port is the name in the Verilog and in Migen, and Direction is seen from the sam
 | `valid` | out | 1 | high for one clock after each `strobe` |
 | `count` | out | 32 | the samples taken since reset |
 
-In Migen the clock and reset are the `sys` clock domain's.
+In Migen the clock and reset are the `sys` clock domain's. In the Verilog, `data`, `valid` and `count` hold no value until `sys_rst` has been high for a clock.
 
 ## Parameters
 
@@ -33,24 +33,23 @@ Parameter is the argument of `VgacapUoSampler()`, and Default its value in the c
 
 | Parameter | Default | Limit | Meaning |
 |---|---|---|---|
-| `width` | 8 | at least 1 | bits in `uo` and `data` |
+| `width` | 8 | at least 1 | bits in `uo` and `data`; the raw framer takes 8 |
 
 ## Timing
 
-Each row is a clock edge with `strobe` high or low, and the other columns are the outputs after that edge.
+Each row is a clock edge, and the columns after Edge are the outputs after it. A `strobe` on consecutive edges keeps `valid` high, one sample an edge.
 
-| `strobe` at the edge | `data` after it | `valid` after it | `count` after it |
+| Edge | `data` after it | `valid` after it | `count` after it |
 |---|---|---|---|
-| high | `uo` at the edge | high | one more, wrapping at 2^32 |
-| low | unchanged | low | unchanged |
-
-Samples on consecutive clocks give a `valid` that stays high, one sample a clock. Reset clears `data`, `valid` and `count` to 0.
+| `strobe` high | `uo` at the edge | high | one more, wrapping at 2^32 |
+| `strobe` low | unchanged | low | unchanged |
+| `sys_rst` high | 0 | low | 0 |
 
 ## Connection to the raw framer
+
+Sampler port is the output of `VgacapUoSampler`, and Framer port the input of `VgacapRawFramer` that it drives.
 
 | Sampler port | Framer port |
 |---|---|
 | `data` | `sample` |
 | `valid` | `sample_valid` |
-
-The framer takes 8-bit samples, so a width other than 8 does not connect to it.

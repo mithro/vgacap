@@ -241,9 +241,8 @@ jobs:
       #                                 rtl/vgacap_raw_framer.v (the file a
       #                                 yosys-only flow uses); this is the one
       #                                 job that runs it, so the skip guard
-      #                                 below covers it too. The sampler's
-      #                                 rtl/vgacap_uo_sampler.v is checked
-      #                                 against its source by pytest alone
+      #                                 below covers it too; the same goes
+      #                                 for rtl/vgacap_uo_sampler.v
       - run: cmake -S . -B build && cmake --build build -j
       - name: the plugin must have been built here
         run: test -e build/libgstvgacap.so
@@ -259,8 +258,8 @@ jobs:
       # is both suites. A skip is a pass to pytest, so the plugin and
       # hardware-check tests skipping here -- a missing package, a plugin
       # that failed to load -- would go unnoticed, and so would the RTL
-      # framer's and the sampler's (no migen, no iverilog); -rs lists every skip and the next
-      # step refuses any in those suites.
+      # framer's and the sampler's (no migen, no iverilog); -rs lists every
+      # skip and the next step refuses any in those suites.
       - name: pytest
         env:
           GST_PLUGIN_FEATURE_RANK: ximagesink:MAX

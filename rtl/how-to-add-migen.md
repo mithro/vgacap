@@ -9,19 +9,19 @@ review: 2027-05-27
 
 **You want your Migen or LiteX design to frame its `uo_out` samples as vgacap chunks, and the host to save them as a stream.**
 
-The module imports Migen and nothing else from vgacap. A design in plain Verilog uses [How to add the raw framer's Verilog to an FPGA design](how-to-add-verilog.md) instead. What the ports do is on [The raw framer's ports, parameters and output](reference-raw-framer.md).
+The modules import Migen and nothing else from vgacap. A design in plain Verilog uses [How to add the raw framer's Verilog to an FPGA design](how-to-add-verilog.md) instead. What the ports do is on [The raw framer's ports, parameters and output](reference-raw-framer.md) and [The uo_out sampler's ports and parameters](reference-uo-sampler.md).
 
 ## What you need
 
 - An FPGA design in [Migen](https://github.com/m-labs/migen) or [LiteX](https://github.com/enjoy-digital/litex), with a link that carries bytes to the host.
-- A vgacap checkout, for [`vgacap_raw_framer.py`](vgacap_raw_framer.py) and [`framer_to_stream.py`](framer_to_stream.py).
+- A vgacap checkout, for [`vgacap_raw_framer.py`](vgacap_raw_framer.py), [`vgacap_uo_sampler.py`](vgacap_uo_sampler.py) and [`framer_to_stream.py`](framer_to_stream.py).
 - Python 3 on the host.
 
 ## Steps
 
-1. In your design's Python sources, add `rtl/vgacap_raw_framer.py` from the vgacap checkout, unchanged, so that `from vgacap_raw_framer import VgacapRawFramer` imports it.
+1. In your design's Python sources, add `rtl/vgacap_raw_framer.py` and `rtl/vgacap_uo_sampler.py` from the vgacap checkout, unchanged, so that `from vgacap_raw_framer import VgacapRawFramer` and `from vgacap_uo_sampler import VgacapUoSampler` import them.
 2. In your module, add `self.submodules.framer = framer = VgacapRawFramer(samples_per_chunk=256, fifo_words=128)`, which runs on the `sys` clock domain.
-3. In your design's Python sources, add `rtl/vgacap_uo_sampler.py` unchanged, and in your module add `self.submodules.sampler = sampler = VgacapUoSampler()`, to register `uo_out` for the framer.
+3. In your module, add `self.submodules.sampler = sampler = VgacapUoSampler()`, which registers `uo_out` for the framer.
 4. In your module, connect the ports as shown below, with `uo_out`, `take` and the `link_` signals standing for your own.
 5. In your design, stop `take` after a whole number of chunks: a multiple of 256 samples.
 6. On the host, save every byte the link delivers, in order, as `framer.bin`.
