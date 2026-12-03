@@ -60,4 +60,4 @@ wrote out.vgacap: 4 RAW chunks, 1024 samples, 0 dropped
 
 - [The raw framer](explanation-raw-framer.md)
 - [The raw framer's ports, parameters and output](reference-raw-framer.md)
-- [How to regenerate the raw framer's Verilog and run its tests](how-to-regenerate.md)
+- [How to regenerate the RTL's Verilog and run its tests](how-to-regenerate.md)

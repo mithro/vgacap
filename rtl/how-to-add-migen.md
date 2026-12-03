@@ -21,17 +21,20 @@ The module imports Migen and nothing else from vgacap. A design in plain Verilog
 
 1. In your design's Python sources, add `rtl/vgacap_raw_framer.py` from the vgacap checkout, unchanged, so that `from vgacap_raw_framer import VgacapRawFramer` imports it.
 2. In your module, add `self.submodules.framer = framer = VgacapRawFramer(samples_per_chunk=256, fifo_words=128)`, which runs on the `sys` clock domain.
-3. In your module, connect the ports as shown below, with `uo_out`, `take` and the `link_` signals standing for your own.
-4. In your design, stop `sample_valid` after a whole number of chunks: a multiple of 256 samples.
-5. On the host, save every byte the link delivers, in order, as `framer.bin`.
-6. On the host, run `python3 rtl/framer_to_stream.py framer.bin out.vgacap --clock-hz HZ`, with the sample rate as `HZ`, to write the stream.
+3. In your design's Python sources, add `rtl/vgacap_uo_sampler.py` unchanged, and in your module add `self.submodules.sampler = sampler = VgacapUoSampler()`, to register `uo_out` for the framer.
+4. In your module, connect the ports as shown below, with `uo_out`, `take` and the `link_` signals standing for your own.
+5. In your design, stop `take` after a whole number of chunks: a multiple of 256 samples.
+6. On the host, save every byte the link delivers, in order, as `framer.bin`.
+7. On the host, run `python3 rtl/framer_to_stream.py framer.bin out.vgacap --clock-hz HZ`, with the sample rate as `HZ`, to write the stream.
 
-The connections for step 3:
+The connections for step 4:
 
 ```python
 self.comb += [
-    framer.sample.eq(uo_out),
-    framer.sample_valid.eq(take),
+    sampler.uo.eq(uo_out),
+    sampler.strobe.eq(take),
+    framer.sample.eq(sampler.data),
+    framer.sample_valid.eq(sampler.valid),
     framer.out_ready.eq(link_ready),
     link_data.eq(framer.out_data),
     link_valid.eq(framer.out_valid),
@@ -42,7 +45,7 @@ A design whose sample clock is another domain wraps the module in Migen's `Clock
 
 ## Check
 
-Step 6 prints the chunks it read, with no samples dropped:
+Step 7 prints the chunks it read, with no samples dropped:
 
 ```text
 wrote out.vgacap: 4 RAW chunks, 1024 samples, 0 dropped
@@ -56,11 +59,12 @@ wrote out.vgacap: 4 RAW chunks, 1024 samples, 0 dropped
 |---|---|---|---|
 | 2 | `samples_per_chunk must be a positive multiple of 4` | The chunk size cannot be packed into words | Give a multiple of 4 |
 | 2 | `fifo_words must hold at least one chunk` | The FIFO is smaller than a chunk | Give at least `samples_per_chunk` ÷ 4 words |
-| 6 | `truncated chunk 'RAW '` | Sampling stopped in the middle of a chunk | Stop after a multiple of 256 samples, as in step 4 |
-| 6 | More than `0 dropped` | The link took bytes more slowly than samples arrived | Sample less often or use a faster link |
+| 7 | `truncated chunk 'RAW '` | Sampling stopped in the middle of a chunk | Stop after a multiple of 256 samples, as in step 5 |
+| 7 | More than `0 dropped` | The link took bytes more slowly than samples arrived | Sample less often or use a faster link |
 
 ## Next
 
 - [The raw framer](explanation-raw-framer.md)
 - [The raw framer's ports, parameters and output](reference-raw-framer.md)
-- [How to regenerate the raw framer's Verilog and run its tests](how-to-regenerate.md)
+- [The uo_out sampler's ports and parameters](reference-uo-sampler.md)
+- [How to regenerate the RTL's Verilog and run its tests](how-to-regenerate.md)
