@@ -46,7 +46,7 @@ at 256 samples a chunk; anything faster, or a slower sink, is what the
 overrun accounting is for.
 
 Not here (by design): RLE (the compact chunk is undecided), hashing (done
-host-side), and the sampler itself (`UoSampler`, contributed separately).
+host-side), and the sampler itself (`VgacapUoSampler` in `vgacap_uo_sampler.py`).
 """
 
 from __future__ import annotations
