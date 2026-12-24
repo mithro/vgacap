@@ -163,6 +163,7 @@ def test_sampler_to_framer_to_stream_reads_back_with_the_vgacap_reader(tmp_path,
             yield dut.sampler.uo.eq(s)
             yield dut.sampler.strobe.eq(1)
             yield
+            yield dut.sampler.uo.eq(s ^ 0xFF)  # a different uo in the gap clock
             yield dut.sampler.strobe.eq(0)
             yield  # a sample every other clock: the framer needs the headroom
         for _ in range(200):
