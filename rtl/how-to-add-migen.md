@@ -5,11 +5,11 @@ reader: someone with a Migen or LiteX FPGA design who wants it to write a vgacap
 review: 2027-05-27
 ---
 
-# How to add the raw framer to a Migen or LiteX design
+# How to add the framer and sampler to a Migen or LiteX design
 
 **You want your Migen or LiteX design to frame its `uo_out` samples as vgacap chunks, and the host to save them as a stream.**
 
-The modules import Migen and nothing else from vgacap. A design in plain Verilog uses [How to add the raw framer's Verilog to an FPGA design](how-to-add-verilog.md) instead. What the ports do is on [The raw framer's ports, parameters and output](reference-raw-framer.md) and [The uo_out sampler's ports and parameters](reference-uo-sampler.md).
+The modules import Migen and nothing else from vgacap. A design in plain Verilog uses [How to add the framer's and sampler's Verilog to an FPGA design](how-to-add-verilog.md) instead. What the ports do is on [The raw framer's ports, parameters and output](reference-raw-framer.md) and [The uo_out sampler's ports and parameters](reference-uo-sampler.md).
 
 ## What you need
 
@@ -41,7 +41,7 @@ self.comb += [
 ]
 ```
 
-A design whose sample clock is another domain wraps the module in Migen's `ClockDomainsRenamer`.
+A design whose sample clock is another domain wraps both modules, or one parent module that holds both, in Migen's `ClockDomainsRenamer`.
 
 ## Check
 

@@ -46,11 +46,11 @@ module tb;
         repeat (4) @(posedge sys_clk);
         #1 sys_rst = 0;
         for (i = 0; i < count_in; i = i + 1) begin
-            uo = mem[i][7:0];
-            strobe = mem[i][8];
+            uo <= mem[i][7:0];
+            strobe <= mem[i][8];
             step;
         end
-        strobe = 0;
+        strobe <= 0;
         for (i = 0; i < tail; i = i + 1) step;
         $fclose(fd);
         $finish;
